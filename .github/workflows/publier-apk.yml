@@ -1,0 +1,34 @@
+# Publie l'APK déposée sur la branche « depot-apk » (fichiers BILANGA-IA.apk et version.txt)
+# comme dernière version téléchargeable, puis supprime cette branche (l'APK ne reste pas
+# dans l'historique du dépôt).
+name: Publier l'APK
+
+on:
+  push:
+    branches: [depot-apk]
+
+permissions:
+  contents: write
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publier la version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(tr -d ' \r\n' < version.txt)
+          [ -s BILANGA-IA.apk ] || { echo "::error::BILANGA-IA.apk absent."; exit 1; }
+          cp BILANGA-IA.apk "BILANGA-IA-$version.apk"
+          if gh release view "v$version" > /dev/null 2>&1; then
+            gh release upload "v$version" BILANGA-IA.apk "BILANGA-IA-$version.apk" --clobber
+          else
+            gh release create "v$version" BILANGA-IA.apk "BILANGA-IA-$version.apk" \
+              --target main --latest \
+              --title "BILANGA IA $version" \
+              --notes "Télécharger **BILANGA-IA.apk**, l'ouvrir sur le téléphone puis choisir « Installer » (ou « Mettre à jour »)."
+          fi
+      - name: Supprimer la branche de dépôt
+        run: git push origin --delete depot-apk
